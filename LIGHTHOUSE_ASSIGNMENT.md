@@ -1,193 +1,81 @@
-# Lighthouse Pilot: Week-1 Agent Deployment Plan
+# Lighthouse pilot: week-1 agent deployment plan
 
-## Context
+Lighthouse has 10 agents: engineer, product manager, growth, QA, chief of staff, performance marketer, dispute handler, operator, support lead, and researcher. For this pilot, I’d start with Dispute Handler, Support Lead, and Operator.
 
-Lighthouse ships 10 AI agents that act like functional cofounders: engineer, product manager, growth, QA, chief of staff, performance marketer, dispute handler, operator, support lead, and researcher. For this pilot, the customer is an online marketplace doing about $1.2M/year with 600 active sellers, a 3-person ops team, and no spare engineering bandwidth.
+I wouldn’t start with the flashiest agents. This customer is a marketplace doing about $1.2M/year with 600 active sellers, a 3-person ops team, and no spare engineering bandwidth. Their problem probably isn’t “we need more ideas.” It’s that three people are trying to keep disputes, payouts, seller behavior, support tickets, tracking issues, and incomplete listings from becoming a daily pileup.
 
-I would not start with the flashiest agents. An engineer agent or growth agent sounds exciting, but this customer's pain is not "we need more ideas." It is "three people are holding together disputes, payouts, support, seller behavior, tracking, and listings with incomplete data." The first week should prove that Lighthouse can make real marketplace work more actionable without taking dangerous actions away from humans.
+These three agents sit closest to that pain. The Dispute Handler helps with one high-risk case where money and fairness are involved. The Support Lead helps with one customer conversation where routing and a safe first draft matter. The Operator looks across a batch of records and says what actually deserves attention this morning.
 
-The three agents I would pick are:
-
-- Dispute Handler: handles the highest-trust, highest-money moments.
-- Support Lead: reduces triage and reply drafting time across the support queue.
-- Operator: turns the morning mess into a prioritized worklist.
-
-These three cover the daily operating rhythm: one risky case, one customer conversation, and one batch-level view of the business. If they work, the ops team feels immediate relief. If they fail, we learn quickly because the outputs are easy for humans to judge.
-
-The rule for week 1: Lighthouse drafts, classifies, summarizes, and recommends. It does not refund, message customers, hold payouts, suspend sellers, or pretend to integrate with Stripe, Slack, Zendesk, or the marketplace backend.
+The week-1 rule is simple: Lighthouse can classify, summarize, draft, and recommend. It should not refund orders, send messages, hold payouts, suspend sellers, or pretend it has Stripe, Slack, Zendesk, or marketplace integrations it doesn’t actually have.
 
 ## Agent 1: Dispute Handler
 
-### a. What should this agent do on day 1?
+On day 1, I’d give the Dispute Handler a very specific job: turn a messy dispute into a review-ready case note.
 
-Day-1 workflow: an ops teammate opens a delivery dispute on a $742 camera order. The buyer writes, "I still havent got this, tracking says label made," while the seller says, "We shipped it same day." Tracking has not updated for eight days, there is no delivery ETA, the buyer has four refunds in the last 90 days, and the seller has a 4.8 rating but five open disputes.
+Example workflow: an ops teammate opens a dispute for a $742 camera order. The buyer says, “I still havent got this, tracking says label made.” The seller says, “We shipped it same day.” Tracking hasn’t updated for eight days. There’s no delivery ETA. The buyer has four refunds in the last 90 days. The seller has a 4.8 rating, which sounds good, but also has five open disputes, which is less comforting.
 
-The Dispute Handler should turn that into a review-ready case note:
+The agent should classify this as `delivery_not_received`, summarize both sides, call out stale tracking and missing ETA, flag the buyer refund history and seller dispute pattern, and draft two messages. The buyer draft asks for address confirmation and any delivery notice. The seller draft asks for carrier receipt, tracking proof, and shipment context. The recommendation is not “refund the buyer.” It’s “collect evidence before deciding whether to refund, replace, or deny.”
 
-- Classify the dispute as `delivery_not_received`.
-- Summarize the buyer claim, seller claim, order value, tracking state, buyer refund history, and seller risk.
-- Flag missing evidence: delivery ETA, proof of handoff, and any carrier scan after label creation.
-- Mark the risk as high because the order is high value, tracking is stale, the buyer has repeated refunds, and the seller has multiple open disputes.
-- Draft a buyer reply asking for address confirmation and any delivery notice.
-- Draft a seller reply asking for carrier receipt, tracking proof, and shipment context.
-- Tell the ops teammate what to do next: collect evidence before any refund or denial decision.
+That’s what makes it useful: it reduces the thinking load without taking the decision away from ops. The trust-killing failure mode is overconfident judgment. If the agent says “the seller is lying” or “refund this now” from partial data, the team will stop using it. I’d prevent that by making uncertainty visible every time: confidence score, evidence used, fields needing human review, and draft-only messages.
 
-The important part is not the label. The important part is that the agent gets the case from "messy thread" to "human reviewer knows exactly what evidence is missing."
+In week 1, I’d ship one endpoint. Input: order ID, buyer/seller IDs, buyer message, seller message, order value, tracking status, buyer refund count, seller rating, seller open disputes, and submitted timestamp. Output: dispute category, short summary, risk level, recommended next action, buyer draft, seller draft, confidence score, and fields needing human review.
 
-### b. What would make it genuinely useful instead of ignorable?
+I’d use ugly mock data on purpose: typo-heavy messages, stale tracking, missing ETA, repeated buyer refunds, high-value orders, and sellers with high ratings but several open disputes. I would cut refund automation, carrier API lookups, attachment parsing, screenshot analysis, and a full dispute inbox UI.
 
-It is useful if it catches the details humans miss when the queue is noisy: stale tracking, missing proof, conflicting buyer/seller messages, high order value, repeat refund history, and high-rated sellers who still have a worrying dispute pattern.
-
-The week-1 trust-killing failure mode is overconfident judgment. If the agent says "refund the buyer" or "the seller is lying" from partial data, ops will stop trusting it immediately. I would prevent that by forcing every output to include human-review fields, confidence, evidence used, and draft-only messages. The agent can recommend the next evidence-gathering step, but the human owns the decision.
-
-### c. What would you ship in week 1?
-
-I would ship one API endpoint and one internal review format:
-
-- Input: order ID, buyer/seller messages, order value, tracking status, buyer refund count, seller rating, seller open disputes, and submitted timestamp.
-- Output: dispute category, short summary, risk level, next action, buyer draft, seller draft, confidence score, and fields needing human review.
-
-The mock data should be deliberately ugly: typo-heavy messages, missing ETA, stale tracking, high-value orders, repeated buyer refunds, and sellers with strong ratings but several open disputes. I would not build refund automation, carrier lookups, attachment parsing, or a full dispute inbox in week 1.
-
-### d. How would you measure whether it worked?
-
-Leading metric: percentage of disputes where the reviewer accepts the category and risk level without editing.
-
-Lagging metric: reduction in median time from dispute open to first human-approved response.
-
-Trust metric: percentage of reviewed cases where ops agrees that the missing-evidence list was complete and did not imply facts the system could not know.
+Metrics: leading metric is the percentage of disputes where the reviewer accepts the category and risk level without editing. Lagging metric is reduction in median time from dispute open to first human-approved response. Trust metric is the percentage of reviewed cases where ops agrees the missing-evidence list was complete and didn’t imply facts Lighthouse couldn’t know.
 
 ## Agent 2: Support Lead
 
-### a. What should this agent do on day 1?
+On day 1, I’d start Support Lead with payout questions, because they’re common, emotional, and easy to mishandle.
 
-Day-1 workflow: a seller emails, "My payot is wrong again. Can someone check the depsoit?" The ticket has a seller ID and payout ID, but the expected amount and received amount are missing. A human support person could spend several minutes figuring out whether this is finance, account status, or general support.
+Example workflow: a seller emails, “My payot is wrong again. Can someone check the depsoit?” The ticket has a seller ID and payout ID, but the expected amount and received amount are missing. A human support person now has to figure out whether this is a payout issue, account issue, refund issue, or just a confused seller. Small triage work, but it eats the day.
 
-The Support Lead should classify it as a payout question, identify required source fields, flag missing payout amounts, mark human approval as required, and draft a safe reply:
+The Support Lead should classify the ticket as a payout question, list the required source fields, flag the missing payout amounts, mark human approval as required, and draft a safe reply: “Thanks for reaching out. I’m checking the payout record, scheduled date, and expected amount so our team can explain the difference clearly. We still need the expected payout amount and received amount.”
 
-"Thanks for reaching out. I am checking the payout record, scheduled date, and expected amount so our team can explain the difference clearly. We still need the expected payout amount and received amount."
+This is useful if it avoids polished nonsense. Support teams don’t need a nice paragraph that’s wrong. They need the correct category, a useful internal summary, a safe draft, and a list of missing source data. The trust-killing failure mode is unsupported claims: “your payout has been sent,” “your refund was processed,” or “your account is fixed” when Lighthouse doesn’t have the data to know that. I’d prevent it with category-specific required fields and human approval rules. Payout and account tickets require approval by default in week 1.
 
-It should also handle the other week-1 ticket classes: late delivery, refund status, account issue, and listing problem. The goal is not to answer everything. The goal is to route the ticket correctly, write a safe first draft, and show what information is missing.
+In week 1, I’d ship one triage endpoint. Input: ticket ID, customer ID, role, subject, message, channel, order fields, tracking fields, refund status, payout fields, account status, and listing fields. Output: ticket category, priority, internal summary, drafted support reply, required source fields, missing information, confidence score, and whether human approval is required.
 
-### b. What would make it genuinely useful instead of ignorable?
+I’d tune only five ticket types: payout question, late delivery, refund status, account issue, and listing problem. I’d cut sentiment scoring, multi-turn memory, help-center recommendations, auto-send, and anything that requires a real helpdesk integration.
 
-Support teams ignore AI when it writes beautiful nonsense. This agent is useful if it is boring in the right way: correct category, useful internal summary, safe draft, and no invented status.
-
-The trust-killing failure mode is unsupported claims: "your payout has been sent," "your refund was processed," or "your account is fixed" when Lighthouse has no source data proving that. I would prevent it with category-specific required fields and human approval rules. Payout and account tickets should require human approval by default in week 1. If required fields are missing, the draft should say what the team is checking, not what happened.
-
-### c. What would you ship in week 1?
-
-I would ship one triage endpoint:
-
-- Input: ticket ID, customer role, subject, message, channel, order fields, tracking fields, refund status, payout fields, account status, and listing fields.
-- Output: ticket category, priority, internal summary, drafted support reply, required source fields, missing information, confidence score, and human approval requirement.
-
-I would tune only five ticket types in week 1: payout question, late delivery, refund status, account issue, and listing problem. I would explicitly cut sentiment scoring, multi-turn conversation memory, help-center article recommendations, and auto-send. The week-1 agent should help the human move faster, not pretend to be the support team.
-
-### d. How would you measure whether it worked?
-
-Leading metric: percentage of tickets where the first assigned category matches the human's final category.
-
-Lagging metric: reduction in median first-response drafting time for the five supported ticket types.
-
-Trust metric: reviewer score on whether the drafted reply avoided unsupported claims.
+Metrics: leading metric is category match rate between Lighthouse and the human’s final category. Lagging metric is reduction in median first-response drafting time for the five supported ticket types. Trust metric is reviewer score on whether the draft avoided unsupported claims.
 
 ## Agent 3: Operator
 
-### a. What should this agent do on day 1?
+On day 1, I’d make the Operator responsible for the morning digest.
 
-Day-1 workflow: at 9 a.m., the ops lead sends Lighthouse a batch of recent orders, sellers, listings, payouts, and open disputes. The Operator returns a morning digest with the top issues:
+Example workflow: at 9 a.m., the ops lead sends Lighthouse a batch of recent orders, sellers, listings, payouts, and open disputes. The Operator returns the short list of things worth caring about today: a high-value order with stale tracking and no ETA, a dispute open for four days with no reviewer action, a seller with a 4.8 rating but five open disputes, a live listing missing buyer-facing data, and a payout where expected and actual amounts differ by $175.
 
-- High-value order with stale tracking and no ETA.
-- Dispute open for four days with no reviewer action.
-- Seller with a 4.8 rating but five open disputes.
-- Live listing missing images, category, description, and shipping profile.
-- Payout where expected and actual amounts differ by $175.
+The digest should pick the highest priority item, explain why each alert is actionable, recommend the next human step, and say what it ignored: delivered orders, closed disputes, draft listings, and payout differences under $1. That last part matters. A digest that only screams is just another queue.
 
-The digest should pick the highest priority item, explain why each alert is actionable, recommend the next human step, and list noisy records it ignored. For example, it should ignore delivered orders, closed disputes, draft listings, and payout differences under $1.
+The Operator is useful if it suppresses noise. “Stale tracking alert” is weak. “ORD-48192 is $742, has an open dispute, tracking hasn’t moved in eight days, and there is no ETA” is actionable. The trust-killing failure mode is alert fatigue. If it flags every late package, incomplete draft listing, and tiny payout rounding issue, the team will stop reading it by Wednesday. I’d prevent that with thresholds, closed-record suppression, ignored/noisy item explanations, and no automatic escalation.
 
-The Operator should feel like a good ops lead wrote the morning note: "Start here, here is the evidence, here is what not to worry about yet."
+In week 1, I’d ship one digest endpoint. Input: run timestamp plus batches of orders, sellers, listings, payouts, and disputes. Output: digest title, top issues, recommended actions, highest priority item, ignored/noisy items, and trust notes explaining why alerts are actionable.
 
-### b. What would make it genuinely useful instead of ignorable?
+The first detectors should cover stale tracking, unresolved disputes, risky sellers, missing live listing data, and payout anomalies. I’d cut live dashboards, recurring jobs, Slack posting, seller scoring models, payout-hold automation, and anything that forces ops to change their whole morning routine.
 
-It is useful if it suppresses noise. A small team does not need another dashboard full of red badges. It needs a prioritized worklist where every alert has IDs, evidence, and a clear human action.
+Metrics: leading metric is percentage of digest alerts ops marks as actionable. Lagging metric is reduction in high-priority issues older than two business days. Trust metric is alert dismissal reason rate, especially “already known,” “wrong evidence,” and “not important.”
 
-The week-1 trust-killing failure mode is alert fatigue. If the Operator flags every late package, every incomplete draft listing, and every tiny payout rounding difference, the team will stop reading it by Wednesday. I would prevent that with explicit thresholds, closed-record suppression, ignored/noisy item explanations, and no automatic escalation.
+## Week-1 technical design
 
-### c. What would you ship in week 1?
+I’d keep the data model boring and close to the actual work. `DisputePayload` contains order ID, buyer/seller IDs, messages, order value, tracking status, buyer refund count, seller rating, and seller open disputes. `SupportTicketPayload` contains ticket text, customer role, order fields, tracking fields, refund status, payout fields, account status, and listing fields. `OperatorBatchPayload` contains recent orders, sellers, listings, payouts, and disputes.
 
-I would ship one morning digest endpoint:
+Responses should be structured, not free-form chat. Each agent returns category, summary, recommendation, confidence, and human-review flags. That makes the output easier to test and keeps the approval boundary visible.
 
-- Input: batch of orders, sellers, listings, payouts, disputes, and run timestamp.
-- Output: digest title, top issues, recommended actions, highest priority item, ignored/noisy items, and trust notes.
+Week 1 should be API-only. The prototype exposes `GET /mock/dispute`, `GET /mock/support-ticket`, `GET /mock/operator-batch`, `POST /agents/dispute-handler/analyze`, `POST /agents/support-lead/triage`, and `POST /agents/operator/digest`. Later, Lighthouse could read from the marketplace admin database, helpdesk, payment ledger, carrier provider, and internal notification channel. I wouldn’t touch those in week 1 unless the customer already has clean read-only exports.
 
-The detectors should cover stale tracking, unresolved disputes, risky sellers, missing live listing data, and payout anomalies. I would not build live dashboards, recurring jobs, Slack posting, seller scoring models, or payout-hold automation in week 1. The digest can be manually triggered from API docs or a simple script.
+The deterministic rules should compute safety-critical facts first: missing fields, stale tracking, payout mismatch, conflicting messages, human approval requirement, and alert thresholds. The LLM should sit behind one function, `generate_structured_recommendation(context)`. In week 1, that function can return rule-derived context. Later, it can call an LLM for better summaries and drafts. I would not let the LLM decide whether money moves, a seller is suspended, or a customer message is sent.
 
-### d. How would you measure whether it worked?
+I’d evaluate output quality with a small case set: 15 disputes across delivery, damaged item, not-as-described, and refund scenarios; 25 support tickets across payout, delivery, refund, account, and listing issues; and 10 operator batches with stale tracking, payout mismatch, closed-record noise, incomplete live listings, and risky seller patterns. Each output gets reviewed for category correctness, evidence completeness, draft safety, actionability, and confidence calibration. Reviewer edits are the fastest week-1 learning signal.
 
-Leading metric: percentage of digest alerts ops marks as actionable.
+I built the bonus prototype as a small FastAPI slice: Pydantic models, separate agent functions, realistic mock data, no LLM key, no external services, deterministic heuristics, and human-in-the-loop responses only. The tests cover the three trust cases I care most about: stale tracking produces a high-priority Operator alert, missing tracking proof requires human review, and missing payout fields require human approval.
 
-Lagging metric: reduction in high-priority issues older than two business days.
+## What I would not build
 
-Trust metric: alert dismissal reason rate, especially "already known," "wrong evidence," and "not important."
+I wouldn’t build the other seven agents in this pilot slice. Not because they’re bad ideas, but because they don’t relieve this customer as directly in week 1.
 
-## Week-1 Technical Design
+I wouldn’t build auto-refunds, auto-sent replies, payout holds, seller suspensions, live Slack alerts, or production integrations. Those are exactly the actions that can destroy trust if the first week is wrong.
 
-### Data model
+I also wouldn’t build a general chat surface. A blank box makes the demo feel flexible, but it makes quality hard to measure. Structured workflows are less glamorous and much easier to trust.
 
-I would keep the data model boring and close to marketplace operations:
-
-- `DisputePayload`: order ID, buyer ID, seller ID, buyer/seller messages, order value, tracking status, buyer refund count, seller rating, seller open disputes.
-- `SupportTicketPayload`: ticket text, customer role, order fields, tracking fields, refund status, payout fields, account status, listing fields.
-- `OperatorBatchPayload`: arrays of recent orders, sellers, listings, payouts, and disputes.
-
-Responses should be structured, not free-form chat. Each agent returns category, summary, recommendation, confidence, and human-review flags. That makes the output testable and keeps the human approval boundary visible.
-
-### Integration points
-
-Week 1 is API-only. The prototype exposes:
-
-- `GET /mock/dispute`
-- `GET /mock/support-ticket`
-- `GET /mock/operator-batch`
-- `POST /agents/dispute-handler/analyze`
-- `POST /agents/support-lead/triage`
-- `POST /agents/operator/digest`
-
-Real integration points for a later week are the marketplace admin database, helpdesk, payment ledger, carrier/tracking provider, and internal notification channel. I would not touch those in week 1 unless the customer already has clean read-only exports. Manual CSV/API payloads are enough to prove the workflow.
-
-### Where the LLM call sits
-
-The deterministic rules should compute safety-critical facts first: missing fields, stale tracking, payout mismatch, conflicting messages, human approval requirement, and alert thresholds.
-
-The LLM call should sit behind one function, `generate_structured_recommendation(context)`, after the facts are assembled. Its job later would be better summarization, clearer message drafts, and cleaner prioritization language. It should not decide whether money moves, a seller is suspended, or a customer message is sent.
-
-### Evaluating output quality
-
-Before using it live, I would run a small evaluation set:
-
-- 15 disputes across delivery, damaged item, not-as-described, and refund cases.
-- 25 support tickets across payout, delivery, refund, account, and listing issues.
-- 10 operator batches with known stale tracking, payout mismatch, closed-record noise, and missing listing data.
-
-Each output gets reviewed for category correctness, evidence completeness, draft safety, actionability, and confidence calibration. I would track where reviewers edit the output. Edits are the fastest week-1 learning signal.
-
-### Prototype
-
-I built the bonus prototype as a FastAPI slice rather than a one-file sketch because the assignment's constraints map cleanly to request models, agent functions, mock data, and tests. It is still intentionally lightweight: no LLM key, no external services, deterministic heuristics, realistic mock payloads, and human-in-the-loop responses only.
-
-The prototype tests the three most important week-1 trust cases:
-
-- Stale tracking produces a high-priority Operator alert.
-- Dispute with missing tracking proof requires human review.
-- Support ticket with missing payout fields requires human approval.
-
-## What I Would Not Build
-
-I would not build the other seven agents in this pilot slice. Engineer, product manager, growth, QA, chief of staff, performance marketer, and researcher may matter later, but they do not relieve the 3-person ops team as directly in week 1.
-
-I would not build auto-refunds, auto-sent support replies, payout holds, seller suspensions, live Slack alerts, or production integrations. Those are exactly the actions that can destroy trust if the first week is wrong.
-
-I would not build a general chat surface. A blank box makes the demo feel flexible but makes quality hard to measure. Structured workflows are less glamorous and much easier to trust.
-
-I would not train or fine-tune a model. The first useful version can be rules plus structured outputs. Once the workflow is trusted, an LLM can improve writing and synthesis inside the same safety boundaries.
+And I wouldn’t hide uncertainty. This product earns trust by being clear about what it knows, what it doesn’t know, and what a human still needs to decide.
