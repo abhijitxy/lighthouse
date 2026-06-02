@@ -1,0 +1,22 @@
+# virtual environment
+.venv
+venv
+env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# dotenv
+.env
+.env.local
+
+# IDE
+.idea
+.vscode
+
+# OS
+.DS_Store
